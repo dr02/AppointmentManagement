@@ -22,7 +22,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>{
 	
 	boolean existsByPatientIdAndAppointmentDateAndStartTimeLessThanAndEndTimeGreaterThan(String patientId, LocalDate appointmentDate, LocalTime endTime, LocalTime startTime);
 	
-	@Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId : AND a.appointmentDate >= CURDATE() AND a.startTime > CURTIME() ORDER BY a.appointmentDate, a.startTime ASC")
+	@Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId AND a.appointmentDate >= CURDATE() AND a.startTime > CURTIME() ORDER BY a.appointmentDate, a.startTime ASC")
 	List<Appointment> getFutureAppointments(@Param("doctorId") Long doctorId);
 	
 	List<Appointment> findAllByAppointmentDate(LocalDate appointmentDate);

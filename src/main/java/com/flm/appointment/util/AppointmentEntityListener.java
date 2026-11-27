@@ -16,7 +16,7 @@ public class AppointmentEntityListener {
 	@PrePersist
 	public void generateAppointmentId(Appointment appointment) {
 		if(appointment != null) {
-			Long newAppointmentId = appointmentIdGenerator.generateNextAppointmentId();
+			String newAppointmentId = appointmentIdGenerator.generateNextAppointmentId();
 			
 			if(appointment.getId() == null) {
 				appointment.setId(newAppointmentId);

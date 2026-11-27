@@ -14,27 +14,25 @@ import lombok.RequiredArgsConstructor;
 public class AppointmentIdGenerator {
 	private final AppointmentRepository appointmentRepository;
 	
-	public Long generateNextAppointmentId() {
-		String newId = null;
-		LocalDateTime current = LocalDateTime.now();
-		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-		String currentTimestamp = current.format(formatter);
-		
+	public String generateNextAppointmentId() {
+		String currentTimestamp = (LocalDateTime.now()).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
 		String lastUsedIdSequence = appointmentRepository.lastUsedAppointmentIdSequence(currentTimestamp);
+		
+		int nextNumber = 1;
+		
 		if (lastUsedIdSequence != null && lastUsedIdSequence.length() >= 19) {
-		String lastUsedIdTimestamp = lastUsedIdSequence.substring(0, 14);
+		String lastUsedIdTimestamp = lastUsedIdSequence.substring(14);
 		
 		if(lastUsedIdTimestamp.equals(currentTimestamp)) {
 			String idSuffix = lastUsedIdSequence.substring(14);
-			int incrementedId = (Integer.parseInt(idSuffix))+1;
-			newId = currentTimestamp+String.format("%05d", incrementedId);
-		} else {
-			newId = currentTimestamp+"00001";
+			nextNumber = (Integer.parseInt(idSuffix))+1;
+			return currentTimestamp+String.format("%05d", nextNumber);
+			} else {
+				int firstAppointment = 1;
+				return currentTimestamp+String.format("%05d", firstAppointment);
 			}
-		
-		} else {
-			newId = currentTimestamp+"00001";
 		}
-		return Long.parseLong(newId);
+		
+		return currentTimestamp+nextNumber;
 	}
 }

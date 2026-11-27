@@ -26,8 +26,8 @@ import lombok.NoArgsConstructor;
 @EntityListeners(AppointmentEntityListener.class)
 public class Appointment {
 	@Id
-	@Column(name = "appointment_id")
-	private Long id;
+	@Column(name = "appointment_id", nullable = false, unique = true)
+	private String id;
 	
 	@Column(name = "patient_id", nullable = false)
 	private Long patientId;
@@ -49,6 +49,8 @@ public class Appointment {
 	private AppointmentStatus appointmentStatus;
 	
 	private String notes;
+	
+	private String reasonForVisit;
 
 	public Appointment(Long patientId, Long doctorId, LocalDate appointmentDate, LocalTime startTime, LocalTime endTime,
 			AppointmentStatus appointmentStatus, String notes) {
