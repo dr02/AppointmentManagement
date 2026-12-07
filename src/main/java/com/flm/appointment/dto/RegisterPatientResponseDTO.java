@@ -4,6 +4,8 @@ import java.time.LocalDate;
 
 import com.flm.appointment.constants.Gender;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,11 +16,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class RegisterPatientResponseDTO {
-	private String patientId;
+	@NotBlank(message = "PatientId is required") private String patientId;
 	private String patientName;
 	private Gender gender;
-	private String patientEmail;
+	@NotBlank(message = "Patient Email is required") private String patientEmail;
 	private String patientPhoneNumber;
 	private LocalDate dateOfBirth;
-	private PatientAddressResponseDTO patientAddress;
+	@Valid private PatientAddressResponseDTO patientAddress;
 }

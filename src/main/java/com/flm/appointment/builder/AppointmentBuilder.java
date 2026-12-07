@@ -14,6 +14,7 @@ public class AppointmentBuilder {
 				.appointmentDate(appointmentRequestDTO.getAppointmentDate())
 				.startTime(appointmentRequestDTO.getStartTime())
 				.endTime(appointmentRequestDTO.getEndTime())
+				.reasonForVisit(appointmentRequestDTO.getReasonForVisit())
 				.appointmentStatus(AppointmentStatus.SCHEDULED)
 				.notes(appointmentRequestDTO.getNotes())
 				.build();

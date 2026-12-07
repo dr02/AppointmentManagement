@@ -1,5 +1,6 @@
 package com.flm.appointment.dto;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class PatientAddressResponseDTO {
-	private long patientAddressId;
+	@NotNull private long patientAddressId;
 	private String doorNumber;
 	private String landmark;
 	private String city;
