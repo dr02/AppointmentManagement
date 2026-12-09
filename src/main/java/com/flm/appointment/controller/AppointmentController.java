@@ -1,7 +1,6 @@
 package com.flm.appointment.controller;
 
 import java.time.LocalDate;
-import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,7 +35,7 @@ public class AppointmentController {
 	private final AppointmentService appointmentService;
 	
 	@GetMapping("/get-doctor-patients/{doctorId}")
-	public ResponseEntity<Page<String>> getDoctorPatients(@PathVariable String doctorId, @RequestParam LocalDate startDate, @RequestParam LocalDate endDate, @PageableDefault(size = 20, sort = "patientId")Pageable pageable) {
+	public ResponseEntity<Page<String>> getDoctorPatients(@PathVariable String doctorId, @RequestParam(required = false) LocalDate startDate, @RequestParam(required = false) LocalDate endDate, @PageableDefault(size = 20, sort = "patientId")Pageable pageable) {
 		Page<String> doctorsPatient = appointmentService.getDoctorsPatient(doctorId, startDate, endDate, pageable);
 		return ResponseEntity.ok(doctorsPatient);
 	}
@@ -48,14 +47,14 @@ public class AppointmentController {
 	}
 	
 	@GetMapping("/all-future-appointments/{doctorId}")
-	public ResponseEntity<List<AppointmentResponseDTO>> getFutureAppointmentsOfDcotor(@PathVariable String doctorId) {
-		List<AppointmentResponseDTO> futureAppointmentsOfDoctor = appointmentService.getFutureAppointmentsOfDoctor(doctorId);
+	public ResponseEntity<Page<AppointmentResponseDTO>> getFutureAppointmentsOfDcotor(@PathVariable String doctorId, @PageableDefault(size=20, sort = "id") Pageable pageable) {
+		Page<AppointmentResponseDTO> futureAppointmentsOfDoctor = appointmentService.getFutureAppointmentsOfDoctor(doctorId, pageable);
 		return ResponseEntity.ok(futureAppointmentsOfDoctor); 
 	}
 	
 	@GetMapping("/{date}")
-	public ResponseEntity<List<AppointmentResponseDTO>> getAllAppointmentsForAllDoctors(@PathVariable String date) {
-		List<AppointmentResponseDTO> allAppointmentsForAllDoctors = appointmentService.getAllAppointmentsForAllDoctors(date);
+	public ResponseEntity<Page<AppointmentResponseDTO>> getAllAppointmentsForAllDoctors(@PathVariable String date, @PageableDefault(size=20, sort="id") Pageable pageable) {
+		Page<AppointmentResponseDTO> allAppointmentsForAllDoctors = appointmentService.getAllAppointmentsForAllDoctors(date, pageable);
 		return ResponseEntity.ok(allAppointmentsForAllDoctors);
 	}
 	
@@ -78,8 +77,8 @@ public class AppointmentController {
 	}
 	
 	@GetMapping("/{doctorId}/{date}")
-	public ResponseEntity<List<AppointmentResponseDTO>> getAllAppointmentsOfDoctor(@PathVariable String doctorId, @PathVariable String date) {
-		List<AppointmentResponseDTO> allAppointmentsOfDoctor = appointmentService.getAllAppointmentsOfDoctor(doctorId, date);
+	public ResponseEntity<Page<AppointmentResponseDTO>> getAllAppointmentsOfDoctor(@PathVariable String doctorId, @PathVariable String date, @PageableDefault(size=20, sort="id") Pageable pageable) {
+		Page<AppointmentResponseDTO> allAppointmentsOfDoctor = appointmentService.getAllAppointmentsOfDoctor(doctorId, date, pageable);
 		return ResponseEntity.ok(allAppointmentsOfDoctor);
 	}
 	

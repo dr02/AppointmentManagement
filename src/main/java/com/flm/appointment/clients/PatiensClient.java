@@ -9,6 +9,6 @@ import com.flm.appointment.dto.RegisterPatientResponseDTO;
 
 @FeignClient(name = "PatientManagement")
 public interface PatiensClient {
-	@GetMapping("/{id}")
+	@GetMapping("/patients/{id}")
 	ResponseEntity<RegisterPatientResponseDTO> getPatientByPatientId(@PathVariable("id") String patientId);
 }

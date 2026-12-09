@@ -16,6 +16,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class RescheduleAppointmentDTO {
 	@NotNull(message = "New Appointment Date is required") @Future private LocalDate newDate;
-	@NotNull(message = "Start time is required") @Future private LocalTime startTime;
-	@NotNull(message = "End time is required") @Future private LocalTime endTime;
+	@NotNull(message = "Start time is required") private LocalTime startTime;
+	@NotNull(message = "End time is required") private LocalTime endTime;
 }

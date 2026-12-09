@@ -42,7 +42,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 	@Override
 	public Page<String> getDoctorsPatient(String doctorId, LocalDate start, LocalDate end, Pageable pageable) {
 		log.debug("get doctors patient {} {} {}", doctorId, start, end);
-		Page<Appointment> appointmentsOfDoctorId = appointmentRepository.findByDoctorIdAndAppointmentDateBetween(doctorId, start, end, pageable);
+		Page<Appointment> appointmentsOfDoctorId = appointmentRepository.findByDoctorIdAndOptionalDateRange(doctorId, start, end, pageable);
 		log.debug("Data: {}", appointmentsOfDoctorId);
 		return appointmentsOfDoctorId.map((appointment) -> appointment.getPatientId()).map(String::valueOf);
 	}
@@ -56,9 +56,9 @@ public class AppointmentServiceImpl implements AppointmentService {
 		validateTimePeriod(startTime, endTime);
 		validateDateIsNotPastDate(appointmentRequestDTO.getAppointmentDate());
 
-		boolean conflict = appointmentRepository.isConflict(appointmentRequestDTO.getDoctorId(), appointmentRequestDTO.getAppointmentDate(), startTime, endTime);
+		List<Appointment> doctorAppointments = appointmentRepository.findAppointmentsByDoctorId(appointmentRequestDTO.getDoctorId(), appointmentRequestDTO.getAppointmentDate(), startTime, endTime);
 
-		if (!conflict) {
+		if (!doctorAppointments.isEmpty()) {
 			log.error("Doctor already has an appointment during this time slot. Please choose a different time.");
 			throw new AppointmentAlreadyExistsException("Doctor already has an appointment during this time slot. Please choose a different time.");
 		}
@@ -79,25 +79,30 @@ public class AppointmentServiceImpl implements AppointmentService {
 	}
 
 	@Override
-	public List<AppointmentResponseDTO> getFutureAppointmentsOfDoctor(String doctorId) {
-		long id = Long.parseLong(doctorId);
-		List<Appointment> futureAppointments = appointmentRepository.getFutureAppointments(id);
-		log.debug("Future appointments for doctor : {} {}", futureAppointments, doctorId);
-		return futureAppointments
-				.stream()
-				.map(AppointmentDTOBuilder::buildAppointmentResponseDTO)
-				.toList();
+	public Page<AppointmentResponseDTO> getFutureAppointmentsOfDoctor(String doctorId,Pageable pageable) {
+		Page<Appointment> futureAppointments = appointmentRepository.getFutureAppointments(doctorId, pageable);
+		log.debug("Future Appointments of doctor | Id {} appointments {}", doctorId, futureAppointments.getContent());
+		Page<AppointmentResponseDTO> responsePage = futureAppointments.map(AppointmentDTOBuilder::buildAppointmentResponseDTO);
+		return responsePage.map(appointmentResponse -> {
+			RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointmentResponse.getPatientId()).getBody();
+			appointmentResponse.setPatientName(patientResponseDTO.getPatientName());
+			appointmentResponse.setDoctorName(staffsClient.getDoctorName(appointmentResponse.getDoctorId()));
+			return appointmentResponse;
+		});
 	}
 
 	@Override
-	public List<AppointmentResponseDTO> getAllAppointmentsForAllDoctors(String date) {
+	public Page<AppointmentResponseDTO> getAllAppointmentsForAllDoctors(String date, Pageable pageable) {
 		LocalDate appointmentDate = LocalDate.parse(date);
-		List<Appointment> allByAppointmentDate = appointmentRepository.findAllByAppointmentDate(appointmentDate);
+		Page<Appointment> allByAppointmentDate = appointmentRepository.findAllByAppointmentDate(appointmentDate, pageable);
 		log.debug("All appointments for doctor for given date: {} {}", allByAppointmentDate, date);
-		return allByAppointmentDate
-				.stream()
-				.map(AppointmentDTOBuilder::buildAppointmentResponseDTO)
-				.toList();
+		Page<AppointmentResponseDTO> responsePage = allByAppointmentDate.map(AppointmentDTOBuilder::buildAppointmentResponseDTO);
+		return responsePage.map(appointmentResponse -> {
+			RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointmentResponse.getPatientId()).getBody();
+			appointmentResponse.setPatientName(patientResponseDTO.getPatientName());
+			appointmentResponse.setDoctorName(staffsClient.getDoctorName(appointmentResponse.getDoctorId()));
+			return appointmentResponse;
+		});
 	}
 
 	@Override
@@ -116,13 +121,25 @@ public class AppointmentServiceImpl implements AppointmentService {
 	}
 
 	@Override
-	public AppointmentResponseDTO rescheduleAppointment(String appointmentId,
-			RescheduleAppointmentDTO rescheduleAppointmentDTO) {
-		Appointment appointment = findAppointmentById(appointmentId);
-		
+	public AppointmentResponseDTO rescheduleAppointment(String appointmentId, RescheduleAppointmentDTO rescheduleAppointmentDTO) {
 		validateDateIsNotPastDate(rescheduleAppointmentDTO.getNewDate());
 		validateTimePeriod(rescheduleAppointmentDTO.getStartTime(), rescheduleAppointmentDTO.getEndTime());
-		// conflict case
+		
+		Appointment appointment = findAppointmentById(appointmentId);
+		
+		List<Appointment> doctorAppointments = appointmentRepository.findAppointmentsByDoctorId(appointment.getDoctorId(), appointment.getAppointmentDate(), rescheduleAppointmentDTO.getStartTime(), rescheduleAppointmentDTO.getEndTime());
+
+		if (!doctorAppointments.isEmpty()) {
+			log.error("Doctor already has an appointment during this time slot. Please choose a different time.");
+			throw new AppointmentAlreadyExistsException("Doctor already has an appointment during this time slot. Please choose a different time.");
+		}
+		
+		boolean patientAvailable = appointmentRepository.existsByPatientIdAndAppointmentDateAndStartTimeLessThanAndEndTimeGreaterThan(appointment.getPatientId(), appointment.getAppointmentDate(), rescheduleAppointmentDTO.getEndTime(), rescheduleAppointmentDTO.getStartTime());
+
+		if (patientAvailable) {
+			log.error("Patient already has an appointment during this time slot. Please choose a different time.");
+			throw new AppointmentAlreadyExistsException("Patient already has an appointment during this time slot. Please choose a different time.");
+		}
 		
 		appointment.setAppointmentDate(rescheduleAppointmentDTO.getNewDate());
 		appointment.setStartTime(rescheduleAppointmentDTO.getStartTime());
@@ -139,21 +156,17 @@ public class AppointmentServiceImpl implements AppointmentService {
 		AppointmentResponseDTO appointmentResponseDTO = AppointmentDTOBuilder.buildAppointmentResponseDTO(appointment);
 		
 		RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointmentResponseDTO.getPatientId()).getBody();
-		
+		log.info("Patient Data {}",patientResponseDTO);
 		appointmentResponseDTO.setPatientName(patientResponseDTO.getPatientName());
-		appointmentResponseDTO.setDoctorName(staffsClient.getDoctorName(Long.toString(appointment.getDoctorId())));
+		appointmentResponseDTO.setDoctorName(staffsClient.getDoctorName(appointment.getDoctorId()));
 		return appointmentResponseDTO;
 	}
 	
 	@Override
-	public List<AppointmentResponseDTO> getAllAppointmentsOfDoctor(String doctorId, String date) {
-		long id = Long.parseLong(doctorId);
+	public Page<AppointmentResponseDTO> getAllAppointmentsOfDoctor(String doctorId, String date, Pageable pageable) {
 		LocalDate appointmentDate = LocalDate.parse(date);
-		List<Appointment> allAppointments = appointmentRepository.findAllByDoctorIdAndAppointmentDate(id, appointmentDate);
-		return allAppointments
-				.stream()
-				.map(AppointmentDTOBuilder::buildAppointmentResponseDTO)
-				.toList();
+		Page<Appointment> allAppointments = appointmentRepository.findAllByDoctorIdAndAppointmentDate(doctorId, appointmentDate, pageable);
+		return allAppointments.map(AppointmentDTOBuilder::buildAppointmentResponseDTO);
 	}
 	
 	@Override
@@ -165,14 +178,14 @@ public class AppointmentServiceImpl implements AppointmentService {
 		AppointmentResponseDTO responseDTO = AppointmentDTOBuilder.buildAppointmentResponseDTO(appointment, diagnosis);
 		
 		try {
-			String doctorName = staffsClient.getDoctorName(Long.toString(appointment.getDoctorId()));
+			String doctorName = staffsClient.getDoctorName(appointment.getDoctorId());
 			responseDTO.setDoctorName(doctorName);
 		} catch (FeignException fe) {
 			log.error("Failed to fetch doctor name: ", fe);
 		}
 		
 		try {
-			RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(Long.toString(appointment.getPatientId())).getBody();
+			RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointment.getPatientId()).getBody();
 			responseDTO.setPatientName(patientResponseDTO.getPatientName());
 		} catch (FeignException fe) {
 			log.error("Failed to fetch patient name: ", fe);
