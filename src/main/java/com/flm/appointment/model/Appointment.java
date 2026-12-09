@@ -30,10 +30,10 @@ public class Appointment {
 	private String id;
 	
 	@Column(name = "patient_id", nullable = false)
-	private Long patientId;
+	private String patientId;
 	
 	@Column(name = "doctor_id", nullable = false)
-	private Long doctorId;
+	private String doctorId;
 	
 	@Column(name = "appointment_date", nullable = false)
 	private LocalDate appointmentDate;
@@ -52,7 +52,7 @@ public class Appointment {
 	
 	private String reasonForVisit;
 
-	public Appointment(Long patientId, Long doctorId, LocalDate appointmentDate, LocalTime startTime, LocalTime endTime,
+	public Appointment(String patientId, String doctorId, LocalDate appointmentDate, LocalTime startTime, LocalTime endTime,
 			AppointmentStatus appointmentStatus, String notes) {
 		super();
 		this.patientId = patientId;

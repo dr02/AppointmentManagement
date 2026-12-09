@@ -9,8 +9,8 @@ public class AppointmentBuilder {
 	public static Appointment buildAppointmentFromAppointmentRequestDTO(AppointmentRequestDTO appointmentRequestDTO) {
 		return Appointment
 				.builder()
-				.patientId(Long.parseLong(appointmentRequestDTO.getPatientId()))
-				.doctorId(Long.parseLong(appointmentRequestDTO.getDoctorId()))
+				.patientId(appointmentRequestDTO.getPatientId())
+				.doctorId(appointmentRequestDTO.getDoctorId())
 				.appointmentDate(appointmentRequestDTO.getAppointmentDate())
 				.startTime(appointmentRequestDTO.getStartTime())
 				.endTime(appointmentRequestDTO.getEndTime())

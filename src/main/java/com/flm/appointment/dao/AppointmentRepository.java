@@ -14,20 +14,21 @@ import com.flm.appointment.model.Appointment;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, String>{
 
-	@Query(value = "SELECT appointment_id FROM appointment WHERE appointment_id LIKE (?1,'%') ORDER BY appointment_id DESC LIMIT 1", nativeQuery = true)
+	@Query(value = "SELECT appointment_id FROM appointment WHERE appointment_id LIKE CONCAT(?1,'%') ORDER BY appointment_id DESC LIMIT 1", nativeQuery = true)
 	String lastUsedAppointmentIdSequence(String currentTimestamp);
 	
-	Page<Appointment> findByDoctorIdAndAppointmentDateBetween(String doctorId, LocalDate start, LocalDate end, Pageable pageable);
+	@Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId AND (:start IS NULL OR a.appointmentDate >= :start) AND (:end IS NULL OR a.appointmentDate <= :end)")
+	Page<Appointment> findByDoctorIdAndOptionalDateRange(String doctorId, LocalDate start, LocalDate end, Pageable pageable);
 	
-	@Query("SELECT COUNT(*) > 0 as conflict_count FROM Appointment a WHERE a.doctorId=:doctorId AND a.appointmentDate=:appointmentDate AND :endTime <= a.startTime OR :startTime >= a.endTime")
-	boolean isConflict(String doctorId, LocalDate appointmentDate, LocalTime startTime, LocalTime endTime);
+	@Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId AND a.appointmentDate = :appointmentDate AND a.startTime < :endTime AND a.endTime > :startTime AND a.appointmentStatus != AppointmentStatus.CANCELLED")
+	List<Appointment> findAppointmentsByDoctorId(String doctorId, LocalDate appointmentDate, @Param("startTime") LocalTime startTime, @Param("endTime") LocalTime endTime);
 	
 	boolean existsByPatientIdAndAppointmentDateAndStartTimeLessThanAndEndTimeGreaterThan(String patientId, LocalDate appointmentDate, LocalTime endTime, LocalTime startTime);
 	
-	@Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId AND a.appointmentDate >= CURDATE() AND a.startTime > CURTIME() ORDER BY a.appointmentDate, a.startTime ASC")
-	List<Appointment> getFutureAppointments(@Param("doctorId") Long doctorId);
+	@Query("SELECT a FROM Appointment a WHERE a.doctorId = :doctorId AND a.appointmentDate >= CURDATE() AND a.appointmentStatus = AppointmentStatus.SCHEDULED ORDER BY a.appointmentDate ASC")
+	Page<Appointment> getFutureAppointments(@Param("doctorId") String doctorId, Pageable pageable);
 	
-	List<Appointment> findAllByAppointmentDate(LocalDate appointmentDate);
+	Page<Appointment> findAllByAppointmentDate(LocalDate appointmentDate, Pageable pageable);
 	
-	List<Appointment> findAllByDoctorIdAndAppointmentDate(Long doctorId, LocalDate appointmentDate);
+	Page<Appointment> findAllByDoctorIdAndAppointmentDate(String doctorId, LocalDate appointmentDate, Pageable pageable);
 }

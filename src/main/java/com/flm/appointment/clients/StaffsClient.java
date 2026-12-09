@@ -8,11 +8,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 @FeignClient(name = "StaffManagement")
 public interface StaffsClient {
 	@GetMapping("/staff/doctor-name/{doctorId}")
-	public String getDoctorName(@PathVariable String doctorId);
+	String getDoctorName(@PathVariable String doctorId);
 	
 	@GetMapping("/staff/specialization/{doctorId}")
 	String getSpecialization(@PathVariable String doctorId);
 	
-	@GetMapping("/doctor-schedule/isDoctorAvailable")
+	@GetMapping("/doctor-schedule/is-doctor-available")
 	Boolean checkDoctorAvailabilityOnDate(@RequestParam String staffId, @RequestParam String date);
 }
