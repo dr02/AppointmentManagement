@@ -10,14 +10,11 @@ import org.springframework.stereotype.Service;
 
 import com.flm.appointment.builder.AppointmentBuilder;
 import com.flm.appointment.builder.AppointmentDTOBuilder;
-import com.flm.appointment.clients.PatiensClient;
-import com.flm.appointment.clients.StaffsClient;
 import com.flm.appointment.dao.AppointmentRepository;
 import com.flm.appointment.dao.DiagnosisRepository;
 import com.flm.appointment.dto.AppointmentRequestDTO;
 import com.flm.appointment.dto.AppointmentResponseDTO;
 import com.flm.appointment.dto.DiagnosisRequestDTO;
-import com.flm.appointment.dto.RegisterPatientResponseDTO;
 import com.flm.appointment.dto.RescheduleAppointmentDTO;
 import com.flm.appointment.exception.AppointmentAlreadyExistsException;
 import com.flm.appointment.exception.AppointmentNotFoundException;
@@ -25,6 +22,7 @@ import com.flm.appointment.model.Appointment;
 import com.flm.appointment.model.AppointmentStatus;
 import com.flm.appointment.model.Diagnosis;
 import com.flm.appointment.service.AppointmentService;
+import com.flm.appointment.service.ExternalServiceClients;
 
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
@@ -36,8 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 public class AppointmentServiceImpl implements AppointmentService {
 	private final AppointmentRepository appointmentRepository;
 	private final DiagnosisRepository diagnosisRepository;
-	private final PatiensClient patiensClient;
-	private final StaffsClient staffsClient;
+	private final ExternalServiceClients externalClients;
 
 	@Override
 	public Page<String> getDoctorsPatient(String doctorId, LocalDate start, LocalDate end, Pageable pageable) {
@@ -84,9 +81,8 @@ public class AppointmentServiceImpl implements AppointmentService {
 		log.debug("Future Appointments of doctor | Id {} appointments {}", doctorId, futureAppointments.getContent());
 		Page<AppointmentResponseDTO> responsePage = futureAppointments.map(AppointmentDTOBuilder::buildAppointmentResponseDTO);
 		return responsePage.map(appointmentResponse -> {
-			RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointmentResponse.getPatientId()).getBody();
-			appointmentResponse.setPatientName(patientResponseDTO.getPatientName());
-			appointmentResponse.setDoctorName(staffsClient.getDoctorName(appointmentResponse.getDoctorId()));
+			appointmentResponse.setPatientName(externalClients.getPatientName(appointmentResponse.getPatientId()));
+			appointmentResponse.setDoctorName(externalClients.getDoctorName(appointmentResponse.getDoctorId()));
 			return appointmentResponse;
 		});
 	}
@@ -98,9 +94,8 @@ public class AppointmentServiceImpl implements AppointmentService {
 		log.debug("All appointments for doctor for given date: {} {}", allByAppointmentDate, date);
 		Page<AppointmentResponseDTO> responsePage = allByAppointmentDate.map(AppointmentDTOBuilder::buildAppointmentResponseDTO);
 		return responsePage.map(appointmentResponse -> {
-			RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointmentResponse.getPatientId()).getBody();
-			appointmentResponse.setPatientName(patientResponseDTO.getPatientName());
-			appointmentResponse.setDoctorName(staffsClient.getDoctorName(appointmentResponse.getDoctorId()));
+			appointmentResponse.setPatientName(externalClients.getPatientName(appointmentResponse.getPatientId()));
+			appointmentResponse.setDoctorName(externalClients.getDoctorName(appointmentResponse.getDoctorId()));
 			return appointmentResponse;
 		});
 	}
@@ -155,10 +150,8 @@ public class AppointmentServiceImpl implements AppointmentService {
 		Appointment appointment = findAppointmentById(appointmentId);
 		AppointmentResponseDTO appointmentResponseDTO = AppointmentDTOBuilder.buildAppointmentResponseDTO(appointment);
 		
-		RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointmentResponseDTO.getPatientId()).getBody();
-		log.info("Patient Data {}",patientResponseDTO);
-		appointmentResponseDTO.setPatientName(patientResponseDTO.getPatientName());
-		appointmentResponseDTO.setDoctorName(staffsClient.getDoctorName(appointment.getDoctorId()));
+		appointmentResponseDTO.setPatientName(externalClients.getPatientName(appointment.getPatientId()));
+		appointmentResponseDTO.setDoctorName(externalClients.getDoctorName(appointment.getDoctorId()));
 		return appointmentResponseDTO;
 	}
 	
@@ -178,15 +171,13 @@ public class AppointmentServiceImpl implements AppointmentService {
 		AppointmentResponseDTO responseDTO = AppointmentDTOBuilder.buildAppointmentResponseDTO(appointment, diagnosis);
 		
 		try {
-			String doctorName = staffsClient.getDoctorName(appointment.getDoctorId());
-			responseDTO.setDoctorName(doctorName);
+			responseDTO.setDoctorName(externalClients.getDoctorName(appointment.getDoctorId()));
 		} catch (FeignException fe) {
 			log.error("Failed to fetch doctor name: ", fe);
 		}
 		
 		try {
-			RegisterPatientResponseDTO patientResponseDTO = patiensClient.getPatientByPatientId(appointment.getPatientId()).getBody();
-			responseDTO.setPatientName(patientResponseDTO.getPatientName());
+			responseDTO.setPatientName(externalClients.getPatientName(appointment.getPatientId()));
 		} catch (FeignException fe) {
 			log.error("Failed to fetch patient name: ", fe);
 		}
