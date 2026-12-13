@@ -7,6 +7,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import feign.RequestInterceptor;
+import feign.codec.ErrorDecoder;
 import jakarta.servlet.http.HttpServletRequest;
 
 @Configuration
@@ -24,5 +25,10 @@ public class FeignClientConfig {
 				}
 			}
 		};
+	}
+	
+	@Bean
+	public ErrorDecoder errorDecoder() {
+		return new CustomFeignErrorDecoder();
 	}
 }

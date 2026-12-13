@@ -13,6 +13,6 @@ public interface StaffsClient {
 	@GetMapping("/staff/specialization/{doctorId}")
 	String getSpecialization(@PathVariable String doctorId);
 	
-	@GetMapping("/doctor-schedule/is-doctor-available")
-	Boolean checkDoctorAvailabilityOnDate(@RequestParam String staffId, @RequestParam String date);
+	@GetMapping("/doctor-schedule/is-doctor-available/{id}")
+	Boolean checkDoctorAvailabilityOnDate(@PathVariable(name = "id") String staffId, @RequestParam String date);
 }
