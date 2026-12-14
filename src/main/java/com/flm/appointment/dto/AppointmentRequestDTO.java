@@ -19,8 +19,8 @@ public class AppointmentRequestDTO {
 	@NotBlank(message = "PatientId is required") private String patientId;
 	@NotBlank(message = "DoctorId is required") private String doctorId;
 	@NotNull(message = "Appointment Date is required") @Future private LocalDate appointmentDate;
-	@NotNull(message = "Appointment start time is required") @Future private LocalTime startTime;
-	@NotNull(message = "Appointment end time is required") @Future private LocalTime endTime;
+	@NotNull(message = "Appointment start time is required") private LocalTime startTime;
+	@NotNull(message = "Appointment end time is required") private LocalTime endTime;
 	private String notes;
 	private String reasonForVisit;
 }

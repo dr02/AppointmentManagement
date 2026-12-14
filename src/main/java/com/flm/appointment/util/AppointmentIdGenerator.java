@@ -3,16 +3,18 @@ package com.flm.appointment.util;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 import com.flm.appointment.dao.AppointmentRepository;
 
-import lombok.RequiredArgsConstructor;
-
 @Component
-@RequiredArgsConstructor
 public class AppointmentIdGenerator {
 	private final AppointmentRepository appointmentRepository;
+	
+	public AppointmentIdGenerator(@Lazy AppointmentRepository appointmentRepository) {
+		this.appointmentRepository = appointmentRepository;
+	}
 	
 	public String generateNextAppointmentId() {
 		String currentTimestamp = (LocalDateTime.now()).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
