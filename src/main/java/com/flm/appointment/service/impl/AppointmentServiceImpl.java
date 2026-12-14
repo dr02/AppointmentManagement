@@ -3,10 +3,15 @@ package com.flm.appointment.service.impl;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.flm.appointment.builder.AppointmentBuilder;
 import com.flm.appointment.builder.AppointmentDTOBuilder;
@@ -24,7 +29,6 @@ import com.flm.appointment.model.Diagnosis;
 import com.flm.appointment.service.AppointmentService;
 import com.flm.appointment.service.ExternalServiceClients;
 
-import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -35,8 +39,10 @@ public class AppointmentServiceImpl implements AppointmentService {
 	private final AppointmentRepository appointmentRepository;
 	private final DiagnosisRepository diagnosisRepository;
 	private final ExternalServiceClients externalClients;
+	private final Executor feignExecutor;
 
 	@Override
+	@Transactional(readOnly = true)
 	public Page<String> getDoctorsPatient(String doctorId, LocalDate start, LocalDate end, Pageable pageable) {
 		log.debug("get doctors patient {} {} {}", doctorId, start, end);
 		Page<Appointment> appointmentsOfDoctorId = appointmentRepository.findByDoctorIdAndOptionalDateRange(doctorId, start, end, pageable);
@@ -45,6 +51,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 	}
 
 	@Override
+	@Transactional
 	public AppointmentResponseDTO bookAppointment(AppointmentRequestDTO appointmentRequestDTO) {
 		log.debug("Booking appointment: doctor {} for patient {}", appointmentRequestDTO.getDoctorId(), appointmentRequestDTO.getPatientId());
 		LocalTime startTime = appointmentRequestDTO.getStartTime();
@@ -81,8 +88,11 @@ public class AppointmentServiceImpl implements AppointmentService {
 		log.debug("Future Appointments of doctor | Id {} appointments {}", doctorId, futureAppointments.getContent());
 		Page<AppointmentResponseDTO> responsePage = futureAppointments.map(AppointmentDTOBuilder::buildAppointmentResponseDTO);
 		return responsePage.map(appointmentResponse -> {
-			appointmentResponse.setPatientName(externalClients.getPatientName(appointmentResponse.getPatientId()));
-			appointmentResponse.setDoctorName(externalClients.getDoctorName(appointmentResponse.getDoctorId()));
+			CompletableFuture<String> doctorFuture = getFutureOfClient(() -> externalClients.getDoctorName(appointmentResponse.getDoctorId()));
+			CompletableFuture<String> patientFuture = getFutureOfClient(() -> externalClients.getPatientName(appointmentResponse.getPatientId()));
+			CompletableFuture.allOf(doctorFuture, patientFuture).join();
+			appointmentResponse.setDoctorName(doctorFuture.join());
+			appointmentResponse.setPatientName(patientFuture.join());
 			return appointmentResponse;
 		});
 	}
@@ -94,13 +104,17 @@ public class AppointmentServiceImpl implements AppointmentService {
 		log.debug("All appointments for doctor for given date: {} {}", allByAppointmentDate, date);
 		Page<AppointmentResponseDTO> responsePage = allByAppointmentDate.map(AppointmentDTOBuilder::buildAppointmentResponseDTO);
 		return responsePage.map(appointmentResponse -> {
-			appointmentResponse.setPatientName(externalClients.getPatientName(appointmentResponse.getPatientId()));
-			appointmentResponse.setDoctorName(externalClients.getDoctorName(appointmentResponse.getDoctorId()));
+			CompletableFuture<String> doctorFuture = getFutureOfClient(() -> externalClients.getDoctorName(appointmentResponse.getDoctorId()));
+			CompletableFuture<String> patientFuture = getFutureOfClient(() -> externalClients.getPatientName(appointmentResponse.getPatientId()));
+			CompletableFuture.allOf(doctorFuture, patientFuture).join();
+			appointmentResponse.setDoctorName(doctorFuture.join());
+			appointmentResponse.setPatientName(patientFuture.join());
 			return appointmentResponse;
 		});
 	}
 
 	@Override
+	@Transactional
 	public String cancelAppointment(String appointmentId) {
 		Appointment appointment = findAppointmentById(appointmentId);
 
@@ -116,6 +130,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 	}
 
 	@Override
+	@Transactional
 	public AppointmentResponseDTO rescheduleAppointment(String appointmentId, RescheduleAppointmentDTO rescheduleAppointmentDTO) {
 		validateDateIsNotPastDate(rescheduleAppointmentDTO.getNewDate());
 		validateTimePeriod(rescheduleAppointmentDTO.getStartTime(), rescheduleAppointmentDTO.getEndTime());
@@ -150,12 +165,17 @@ public class AppointmentServiceImpl implements AppointmentService {
 		Appointment appointment = findAppointmentById(appointmentId);
 		AppointmentResponseDTO appointmentResponseDTO = AppointmentDTOBuilder.buildAppointmentResponseDTO(appointment);
 		
-		appointmentResponseDTO.setPatientName(externalClients.getPatientName(appointment.getPatientId()));
-		appointmentResponseDTO.setDoctorName(externalClients.getDoctorName(appointment.getDoctorId()));
+		CompletableFuture<String> doctorFuture = getFutureOfClient(() -> externalClients.getDoctorName(appointment.getDoctorId()));
+		CompletableFuture<String> patientFuture = getFutureOfClient(() -> externalClients.getPatientName(appointment.getPatientId()));
+		CompletableFuture.allOf(doctorFuture, patientFuture).join();
+		appointmentResponseDTO.setDoctorName(doctorFuture.join());
+		appointmentResponseDTO.setPatientName(patientFuture.join());
+		
 		return appointmentResponseDTO;
 	}
 	
 	@Override
+	@Transactional(readOnly = true)
 	public Page<AppointmentResponseDTO> getAllAppointmentsOfDoctor(String doctorId, String date, Pageable pageable) {
 		LocalDate appointmentDate = LocalDate.parse(date);
 		Page<Appointment> allAppointments = appointmentRepository.findAllByDoctorIdAndAppointmentDate(doctorId, appointmentDate, pageable);
@@ -170,17 +190,11 @@ public class AppointmentServiceImpl implements AppointmentService {
 		
 		AppointmentResponseDTO responseDTO = AppointmentDTOBuilder.buildAppointmentResponseDTO(appointment, diagnosis);
 		
-		try {
-			responseDTO.setDoctorName(externalClients.getDoctorName(appointment.getDoctorId()));
-		} catch (FeignException fe) {
-			log.error("Failed to fetch doctor name: ", fe);
-		}
-		
-		try {
-			responseDTO.setPatientName(externalClients.getPatientName(appointment.getPatientId()));
-		} catch (FeignException fe) {
-			log.error("Failed to fetch patient name: ", fe);
-		}
+		CompletableFuture<String> doctorFuture = getFutureOfClient(() -> externalClients.getDoctorName(appointment.getDoctorId()));
+		CompletableFuture<String> patientFuture = getFutureOfClient(() -> externalClients.getPatientName(appointment.getPatientId()));
+		CompletableFuture.allOf(doctorFuture, patientFuture).join();
+		responseDTO.setDoctorName(doctorFuture.join());
+		responseDTO.setPatientName(patientFuture.join());
 		
 		return responseDTO;
 	}
@@ -195,5 +209,12 @@ public class AppointmentServiceImpl implements AppointmentService {
 	
 	private void validateDateIsNotPastDate(LocalDate appointmentDate) {
 		if (appointmentDate.isBefore(LocalDate.now())) throw new RuntimeException("Cannot book appointments for past dates. Please select a future date.");
+	}
+	
+	private CompletableFuture<String> getFutureOfClient(Supplier<String> externalServiceCall) {
+		return CompletableFuture.supplyAsync(externalServiceCall, feignExecutor).orTimeout(2, TimeUnit.SECONDS).exceptionally(ex -> {
+			log.warn("Service lookup failed: {}", ex.getMessage());
+			return "Unavailable";
+		});
 	}
 }

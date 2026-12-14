@@ -1,0 +1,19 @@
+# Spring Data JPA / Hibernate Settings
+spring:
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        '[format_sql]': true
+        '[generate_statistics]': true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+#Zipkin Settings
+management:
+  tracing:
+    export:
+      zipkin:
+        endpoint: http://localhost:9411/api/v2/spans
