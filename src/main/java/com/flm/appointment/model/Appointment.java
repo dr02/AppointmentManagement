@@ -12,6 +12,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -29,6 +30,8 @@ public class Appointment {
 	@Column(name = "appointment_id", nullable = false, unique = true)
 	private String id;
 	
+	@Version private Long version;
+	
 	@Column(name = "patient_id", nullable = false)
 	private String patientId;
 	
@@ -45,7 +48,7 @@ public class Appointment {
 	private LocalTime endTime;
 	
 	@Enumerated(EnumType.STRING)
-	@Column(name = "appointment_status")
+	@Column(name = "appointment_status", length = 30, nullable = false)
 	private AppointmentStatus appointmentStatus;
 	
 	private String notes;

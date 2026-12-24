@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -14,13 +15,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.flm.appointment.dto.ErrorResponse;
 
 import feign.FeignException;
+import io.micrometer.tracing.Tracer;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 @Slf4j
 public class AppointmentManagementGlobalExceptionHandler {
-	// use trace class from Micrometer here to get traceId
+	private final Tracer tracer;
 	
 	@ExceptionHandler(AppointmentNotFoundException.class)
 	public ResponseEntity<ErrorResponse> handleAppointmentNotFoundException(AppointmentNotFoundException ex, HttpServletRequest request) {
@@ -82,7 +86,11 @@ public class AppointmentManagementGlobalExceptionHandler {
         return buildResponse(status, "Downstream service error: " + ex.getMessage(), request, null);
     }
 	
-	
+	@ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+	public ResponseEntity<ErrorResponse> handleOptimisticLockingException(ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+		log.warn("Optimistic Exception for appointment assignment {}", ex.getMessage());
+		return buildResponse(HttpStatus.CONFLICT, "AppointmentService: This record was just updated by another user. Please refresh and try again.", request, null);
+	}
 	
 	private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String message, HttpServletRequest request, Map<String, String> fieldErrors) {
 		// add trace id logic here
@@ -92,10 +100,14 @@ public class AppointmentManagementGlobalExceptionHandler {
 				status.getReasonPhrase(),
 				message,
 				request.getRequestURI(),
-				null, // trace id yet to add
+				resolveTraceId(),
 				fieldErrors
 				);
 		
 		return ResponseEntity.status(status).body(response);
+	}
+	
+	private String resolveTraceId() {
+		return (tracer.currentSpan() != null) ? tracer.currentSpan().context().traceId() : "N/A";
 	}
 }

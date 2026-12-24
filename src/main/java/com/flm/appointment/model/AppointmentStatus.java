@@ -8,5 +8,6 @@ public enum AppointmentStatus {
 	IN_PROGRESS,
 	CANCELLED,
 	COMPLETED,
-	NO_SHOW
+	NO_SHOW,
+	DIAGNOSED
 }

@@ -81,9 +81,8 @@ public class AppointmentController {
 	}
 	
 	@PostMapping("/submit-diagnosis/{appointmentId}")
-	public ResponseEntity<AppointmentResponseDTO> submitDiagnosis(@PathVariable String appointmentId,
-			@RequestBody DiagnosisRequestDTO diagnosisRequest) {
-		return new ResponseEntity<>(appointmentService.submitDiagnosis(appointmentId, diagnosisRequest), HttpStatus.OK);
+	public ResponseEntity<AppointmentResponseDTO> submitDiagnosis(@PathVariable String appointmentId, @RequestBody DiagnosisRequestDTO diagnosisRequest) {
+		return new ResponseEntity<AppointmentResponseDTO>(appointmentService.submitDiagnosis(appointmentId, diagnosisRequest), HttpStatus.OK);
 	}
 	
 }
